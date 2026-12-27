@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no" />
+  <title>Islamabad Life</title>
+  <style>
+    :root { --ink:#172234; --cream:#f5f1e6; --green:#1f6c4a; --gold:#f3c969; --orange:#e88c45; }
+    * { box-sizing:border-box; }
+    html,body { width:100%; height:100%; margin:0; overflow:hidden; font-family:Georgia,"Times New Roman",serif; background:#bde0d1; }
+    canvas { display:block; width:100%; height:100%; touch-action:none; }
+    #hud { position:fixed; inset:0 0 auto 0; height:72px; display:flex; align-items:center; justify-content:space-between; padding:10px 18px; pointer-events:none; z-index:4; }
+    .brand { display:flex; align-items:center; gap:10px; color:white; text-shadow:0 2px 7px #315247; }
+    .brand-mark { width:44px;height:44px;border-radius:50%;background:var(--green);border:3px solid white;display:grid;place-items:center;font-size:24px; }
+    .brand strong { display:block;font-size:19px;letter-spacing:.4px }.brand span { display:block;font-size:10px;text-transform:uppercase;letter-spacing:2px;margin-top:2px }
+    .stats { display:flex; gap:8px }.stat { height:50px; min-width:92px;padding:7px 10px;border-radius:14px;background:rgba(250,247,238,.94);box-shadow:0 4px 18px rgba(31,61,51,.18);border:1px solid rgba(255,255,255,.8);color:var(--ink);pointer-events:auto }
+    .stat label { display:block;font-family:Arial,sans-serif;font-size:9px;text-transform:uppercase;letter-spacing:1.1px;color:#788078 }.stat b { display:block;font-size:16px;margin-top:2px }.bar { height:4px;margin-top:3px;border-radius:5px;background:#dde2da;overflow:hidden }.bar i { display:block;height:100%;background:var(--green);transition:.25s }
+    #task { position:fixed; left:18px; bottom:18px; z-index:5; width:min(330px,calc(100vw - 36px));padding:14px 16px;border-radius:17px;background:rgba(250,247,238,.96);box-shadow:0 8px 25px rgba(35,73,61,.22);border:1px solid white;color:var(--ink); }
+    #task small { color:#7d867c;font-family:Arial,sans-serif;text-transform:uppercase;letter-spacing:1.4px }#task strong{display:block;margin-top:5px;font-size:17px}#task p{margin:5px 0 0;font-size:13px;color:#69716b}
+    #controls { position:fixed; right:18px; bottom:18px; z-index:6; width:158px;height:158px;border-radius:50%;pointer-events:none }
+    .dpad { position:absolute;inset:0;border-radius:50%;background:rgba(255,255,255,.38);border:1px solid rgba(255,255,255,.7);backdrop-filter:blur(4px);pointer-events:auto }
+    .dpad button { position:absolute;width:50px;height:50px;border:0;border-radius:50%;background:rgba(31,108,74,.92);color:white;font-size:21px;box-shadow:0 4px 10px rgba(23,34,52,.18);touch-action:none }.dpad button:active{background:#174f37;transform:scale(.94)}
+    #up{left:54px;top:4px}#down{left:54px;bottom:4px}#left{left:4px;top:54px}#right{right:4px;top:54px}
+    #interact { position:fixed; right:28px; bottom:190px; z-index:7;width:72px;height:72px;border-radius:50%;border:3px solid white;background:var(--orange);color:white;font-family:Arial,sans-serif;font-weight:bold;box-shadow:0 6px 18px rgba(82,63,39,.25);display:none }
+    #toast { position:fixed; left:50%;top:86px;transform:translate(-50%,-20px);z-index:8;background:var(--ink);color:white;padding:10px 16px;border-radius:30px;font-family:Arial,sans-serif;font-size:13px;opacity:0;transition:.25s;pointer-events:none }#toast.show{opacity:1;transform:translate(-50%,0)}
+    #mapLabel { position:fixed;right:18px;top:84px;z-index:5;background:rgba(23,34,52,.75);color:white;border-radius:30px;padding:7px 12px;font-family:Arial,sans-serif;font-size:11px;pointer-events:none }
+    @media(max-width:700px){#hud{height:64px;padding:8px}.brand span{display:none}.brand strong{font-size:15px}.brand-mark{width:38px;height:38px}.stat{min-width:68px;height:46px;padding:6px}.stats{gap:4px}.stat label{font-size:8px}.stat b{font-size:13px}.stat:nth-child(3){display:none}#controls{width:128px;height:128px;right:12px;bottom:12px}.dpad button{width:42px;height:42px}.dpad #up{left:43px}.dpad #down{left:43px}.dpad #left{left:3px;top:43px}.dpad #right{right:3px;top:43px}#task{left:10px;bottom:10px;width:210px;padding:10px}.task p{font-size:11px}#interact{right:18px;bottom:150px;width:64px;height:64px}}
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div id="hud"><div class="brand"><div class="brand-mark">☾</div><div><strong>Islamabad Life</strong><span>Real Life Edition</span></div></div><div class="stats"><div class="stat"><label>Time</label><b id="clock">08:00</b></div><div class="stat"><label>Energy</label><b id="energy">100%</b><div class="bar"><i id="energyBar"></i></div></div><div class="stat"><label>PKR</label><b id="cash">1,250</b></div></div></div>
+  <div id="mapLabel">F-7 MARKAZ</div>
+  <div id="task"><small>Today's goal</small><strong id="taskTitle">Morning supplies</strong><p id="taskText">Visit the grocery and buy groceries.</p></div>
+  <div id="controls"><div class="dpad"><button id="up">▲</button><button id="down">▼</button><button id="left">◀</button><button id="right">▶</button></div></div>
+  <button id="interact">ACTION</button><div id="toast"></div>
+  <script>
+  (()=>{
+    const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+    let W,H,DPR=1,keys={},time=8*60,cash=1250,energy=100,stage=0;
+    const player={x:610,y:520,r:15,dir:0};
+    const places=[
+      {name:'GROCERY',x:350,y:420,w:230,h:150,c:'#d69a64',doorX:350,doorY:570,tag:'Buy groceries'},
+      {name:'CAFÉ',x:760,y:300,w:210,h:145,c:'#b77b59',doorX:865,doorY:445,tag:'Drink chai'},
+      {name:'MOSQUE',x:1080,y:430,w:260,h:190,c:'#72a88d',doorX:1210,doorY:620,tag:'Offer prayer'},
+      {name:'FUTURE PARK',x:760,y:650,w:310,h:190,c:'#78a66d',doorX:915,doorY:650,tag:'Relax'}
+    ];
+    const npcs=[{x:520,y:340,c:'#e2b391',shirt:'#3d6e91',t:'Taxi owner'}, {x:980,y:520,c:'#d0a17e',shirt:'#7a4d45',t:'Morning runner'}, {x:680,y:700,c:'#c58b64',shirt:'#d5a647',t:'Shop keeper'}, {x:1170,y:350,c:'#d9ad86',shirt:'#4f7467',t:'Student'}];
+    function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*DPR;canvas.height=H*DPR;canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(DPR,0,0,DPR,0,0)}
+    addEventListener('resize',resize);resize();
+    function roundRect(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r)}
+    function road(){ctx.fillStyle='#b9c8a5';ctx.fillRect(0,0,W,H);ctx.fillStyle='#d9d2b8';ctx.fillRect(0,0,W,110);ctx.fillStyle='#b0a78c';ctx.fillRect(0,108,W,8);
+      ctx.fillStyle='#d8d2be';ctx.fillRect(0,590,W,180);ctx.fillStyle='#b0a78c';ctx.fillRect(0,588,W,8);ctx.fillRect(0,768,W,8);
+      ctx.fillStyle='#cbc4aa';ctx.fillRect(650,110,140,H-110);ctx.fillStyle='#e6dfca';ctx.fillRect(657,110,126,H-110);
+      ctx.fillStyle='#eee8d6';for(let y=130;y<H;y+=55){ctx.fillRect(710,y,28,25)}
+    }
+    function building(p){ctx.fillStyle='rgba(52,73,58,.16)';ctx.fillRect(p.x+12,p.y+14,p.w,p.h);ctx.fillStyle=p.c;ctx.fillRect(p.x,p.y,p.w,p.h);ctx.fillStyle='#f2ead5';ctx.fillRect(p.x,p.y,p.w,18);ctx.fillStyle='#fff7df';ctx.fillRect(p.x+20,p.y+38,40,34);ctx.fillRect(p.x+p.w-60,p.y+38,40,34);ctx.fillStyle='#55715e';ctx.fillRect(p.x+p.w/2-35,p.y+p.h-74,70,74);ctx.fillStyle='#f3c969';ctx.fillRect(p.x+p.w/2-24,p.y+p.h-62,48,62);ctx.fillStyle='#26382f';ctx.font='bold 17px Arial';ctx.textAlign='center';ctx.fillText(p.name,p.x+p.w/2,p.y+105)}
+    function tree(x,y,s=1){ctx.fillStyle='rgba(66,87,61,.18)';ctx.beginPath();ctx.arc(x+5,y+8,28*s,0,7);ctx.fill();ctx.fillStyle='#6f8b57';ctx.beginPath();ctx.arc(x,y,25*s,0,7);ctx.fill();ctx.fillStyle='#8da66c';ctx.beginPath();ctx.arc(x-8*s,y-8*s,14*s,0,7);ctx.fill();ctx.fillStyle='#71533d';ctx.fillRect(x-4*s,y+18*s,8*s,24*s)}
+    function lamp(x,y){ctx.fillStyle='#4d5a50';ctx.fillRect(x-3,y,6,55);ctx.fillStyle='#f0cf73';ctx.beginPath();ctx.arc(x,y-3,9,0,7);ctx.fill()}
+    function car(x,y,c,flip=1){ctx.save();ctx.translate(x,y);ctx.scale(flip,1);ctx.fillStyle='rgba(50,61,56,.16)';ctx.fillRect(-45,12,92,32);ctx.fillStyle=c;roundRect(-48,-18,96,42,14);ctx.fill();ctx.fillStyle='#dce9df';ctx.fillRect(-20,-28,40,16);ctx.fillStyle='#83968a';ctx.fillRect(-16,-24,32,12);ctx.fillStyle='#26332e';ctx.beginPath();ctx.arc(-30,24,10,0,7);ctx.arc(30,24,10,0,7);ctx.fill();ctx.restore()}
+    function drawNPC(n){ctx.fillStyle='rgba(37,51,43,.18)';ctx.beginPath();ctx.ellipse(n.x,n.y+24,14,5,0,0,7);ctx.fill();ctx.fillStyle=n.shirt;ctx.beginPath();ctx.arc(n.x,n.y-4,12,0,7);ctx.fill();ctx.fillStyle=n.c;ctx.beginPath();ctx.arc(n.x,n.y-20,9,0,7);ctx.fill();ctx.fillStyle='#26382f';ctx.fillRect(n.x-10,n.y+7,7,17);ctx.fillRect(n.x+3,n.y+7,7,17)}
+    function drawPlayer(){ctx.save();ctx.translate(player.x,player.y);ctx.fillStyle='rgba(37,51,43,.22)';ctx.beginPath();ctx.ellipse(0,20,17,6,0,0,7);ctx.fill();ctx.fillStyle='#dcd0b1';ctx.beginPath();ctx.moveTo(-13,-5);ctx.lineTo(13,-5);ctx.lineTo(16,17);ctx.lineTo(-16,17);ctx.closePath();ctx.fill();ctx.fillStyle='#315c50';ctx.fillRect(-12,7,24,14);ctx.fillStyle='#b97957';ctx.beginPath();ctx.arc(0,-13,11,0,7);ctx.fill();ctx.fillStyle='#26382f';ctx.beginPath();ctx.arc(0,-17,11,Math.PI,0);ctx.fill();ctx.fillStyle='#29362f';ctx.fillRect(-9,21,7,12);ctx.fillRect(3,21,7,12);ctx.restore()}
+    function nearest(){let best=null,d=62;for(const p of places){let dx=player.x-p.doorX,dy=player.y-p.doorY,dist=Math.hypot(dx,dy);if(dist<d){d=dist;best=p}}for(const n of npcs){let dist=Math.hypot(player.x-n.x,player.y-n.y);if(dist<d){d=dist;best=n}}return best}
+    function update(){let dx=0,dy=0;if(keys.ArrowLeft||keys.KeyA)dx--;if(keys.ArrowRight||keys.KeyD)dx++;if(keys.ArrowUp||keys.KeyW)dy--;if(keys.ArrowDown||keys.KeyS)dy++;if(dx&&dy){dx*=.707;dy*=.707}player.x=Math.max(20,Math.min(W-20,player.x+dx*3));player.y=Math.max(115,Math.min(H-25,player.y+dy*3));if(dx||dy){energy=Math.max(0,energy-.003);time+=.018}
+      const n=nearest();document.getElementById('interact').style.display=n?'block':'none';document.getElementById('mapLabel').textContent=n&&n.name?n.name:(player.y<320?'F-6 SECTOR':player.y>680?'JINNAH AVENUE':'F-7 MARKAZ')
+    }
+    function draw(){ctx.clearRect(0,0,W,H);road();[[150,150],[250,170],[150,250],[1020,180],[1220,205],[520,180],[1150,750],[540,750],[60,520],[60,690],[1280,500]].forEach(t=>tree(t[0],t[1],.85));[600,930,1180].forEach(x=>lamp(x,550));places.forEach(building);car(300,650,'#c9d0c5',1);car(1050,690,'#d88b61',-1);npcs.forEach(drawNPC);drawPlayer();update();requestAnimationFrame(draw)}
+    function toast(s){const t=document.getElementById('toast');t.textContent=s;t.className='show';clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.className='',1800)}
+    function interact(){const n=nearest();if(!n)return;if(n.tag){if(stage===0&&n.name==='GROCERY'){cash-=350;stage=1;document.getElementById('taskTitle').textContent='Tea break';document.getElementById('taskText').textContent='Stop by the café for a fresh cup of chai.';toast('Groceries bought · −PKR 350')}else if(stage===1&&n.name==='CAFÉ'){energy=100;stage=2;document.getElementById('taskTitle').textContent='Find peace';document.getElementById('taskText').textContent='Visit the mosque and offer a prayer.';toast('Chai enjoyed · Energy restored')}else if(stage===2&&n.name==='MOSQUE'){cash+=200;stage=3;document.getElementById('taskTitle').textContent='Earn a little';document.getElementById('taskText').textContent='Spend time at the park and earn PKR 200.';toast('Prayer complete · Peace restored')}else if(stage===3&&n.name==='FUTURE PARK'){cash+=200;stage=4;document.getElementById('taskTitle').textContent='Day complete';document.getElementById('taskText').textContent='A lovely morning in Islamabad.';toast('Park walk complete · +PKR 200')}else toast(n.tag)}else toast(n.t+' says: “Welcome to Islamabad!”')}
+    addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Space'||e.code==='Enter')interact()});addEventListener('keyup',e=>keys[e.code]=false);
+    [['up','ArrowUp'],['down','ArrowDown'],['left','ArrowLeft'],['right','ArrowRight']].forEach(([id,key])=>{const b=document.getElementById(id);b.addEventListener('pointerdown',e=>{e.preventDefault();keys[key]=true});b.addEventListener('pointerup',()=>keys[key]=false);b.addEventListener('pointerleave',()=>keys[key]=false)});
+    document.getElementById('interact').addEventListener('pointerdown',interact);
+    let touch=null;canvas.addEventListener('pointerdown',e=>{touch={x:e.clientX,y:e.clientY}});canvas.addEventListener('pointermove',e=>{if(!touch)return;let dx=e.clientX-touch.x,dy=e.clientY-touch.y;touch={x:e.clientX,y:e.clientY};keys.ArrowLeft=dx<-.5;keys.ArrowRight=dx>.5;keys.ArrowUp=dy<-.5;keys.ArrowDown=dy>.5});canvas.addEventListener('pointerup',()=>{touch=null;['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].forEach(k=>keys[k]=false)});
+    setInterval(()=>{time+=1;if(time>=24*60)time=0;let h=Math.floor(time/60),m=Math.floor(time%60);document.getElementById('clock').textContent=String(h).padStart(2,'0')+':'+String(m).padStart(2,'0');document.getElementById('cash').textContent=cash.toLocaleString('en-US');document.getElementById('energy').textContent=Math.max(0,Math.round(energy))+'%';document.getElementById('energyBar').style.width=energy+'%'},100);
+    draw();
+  })();
+  </script>
+</body>
+</html>
